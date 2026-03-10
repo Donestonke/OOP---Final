@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng Mạch Kiểm Tra Chẵn Lẻ 4-bit (IC 74180)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .code-block { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+        .code-block::-webkit-scrollbar { width: 8px; height: 8px; }
+        .code-block::-webkit-scrollbar-track { background: #1e293b; }
+        .code-block::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        .toggle-btn { transition: all 0.2s ease; }
+        .toggle-btn.active { background: #3b82f6; color: white; box-shadow: 0 0 12px rgba(59,130,246,0.5); }
+        .toggle-btn.inactive { background: #1e293b; color: #94a3b8; }
+        .gate-box { fill: #1e293b; stroke: #3b82f6; stroke-width: 2; }
+        .wire { stroke: #64748b; stroke-width: 2; fill: none; }
+        .wire.active { stroke: #22c55e; stroke-width: 2.5; }
+        .node-label { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+        .truth-row:hover { background: rgba(59,130,246,0.1); }
+        .truth-row.highlight { background: rgba(59,130,246,0.2); }
+        .parity-even { color: #22c55e; }
+        .parity-odd { color: #ef4444; }
+        pre code .keyword { color: #c678dd; }
+        pre code .type { color: #e5c07b; }
+        pre code .string { color: #98c379; }
+        pre code .comment { color: #5c6370; font-style: italic; }
+        pre code .number { color: #d19a66; }
+        pre code .function { color: #61afef; }
+        pre code .operator { color: #56b6c2; }
+        .tab-btn { transition: all 0.2s; }
+        .tab-btn.active { border-bottom: 3px solid #3b82f6; color: #3b82f6; }
+        .console-output { font-family: 'JetBrains Mono', monospace; }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-gray-900 border-b border-gray-800 py-4 px-6">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-blue-400">⚡ Mô phỏng Mạch Kiểm Tra Chẵn Lẻ 4-bit</h1>
+                <p class="text-gray-400 text-sm mt-1">Even Parity Checker — Tham chiếu IC 74180 | P = A ⊕ B ⊕ C ⊕ D</p>
+            </div>
+            <div class="text-right">
+                <span class="bg-blue-900/50 text-blue-300 text-xs px-3 py-1 rounded-full border border-blue-700">C++ Simulation</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto p-6 space-y-6">
+
+        <!-- Tabs -->
+        <div class="flex border-b border-gray-800 gap-1">
+            <button class="tab-btn active px-5 py-3 text-sm font-medium" onclick="switchTab('interactive')">🔧 Mô phỏng tương tác</button>
+            <button class="tab-btn px-5 py-3 text-sm font-medium text-gray-400" onclick="switchTab('truthtable')">📊 Bảng sự thật</button>
+            <button class="tab-btn px-5 py-3 text-sm font-medium text-gray-400" onclick="switchTab('code')">💻 Mã nguồn C++</button>
+            <button class="tab-btn px-5 py-3 text-sm font-medium text-gray-400" onclick="switchTab('console')">🖥️ Console Output</button>
+        </div>
+
+        <!-- Tab: Interactive Simulation -->
+        <div id="tab-interactive" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                <!-- Input Panel -->
+                <div class="bg-gray-900 rounded-xl border border-gray-800 p-6">
+                    <h2 class="text-lg font-semibold mb-4 text-blue-400">📥 Ngõ vào (Inputs)</h2>
+                    <p class="text-gray-400 text-sm mb-6">Nhấn vào từng bit để đổi trạng thái (0 ↔ 1)</p>
+
+                    <div class="grid grid-cols-4 gap-4 mb-6">
+                        <div class="text-center">
+                            <label class="text-sm text-gray-400 mb-2 block font-medium">A (Bit 3)</label>
+                            <button id="btn-A" class="toggle-btn inactive w-16 h-16 rounded-xl text-2xl font-bold" onclick="toggleBit('A')">0</button>
+                        </div>
+                        <div class="text-center">
+                            <label class="text-sm text-gray-400 mb-2 block font-medium">B (Bit 2)</label>
+                            <button id="btn-B" class="toggle-btn inactive w-16 h-16 rounded-xl text-2xl font-bold" onclick="toggleBit('B')">0</button>
+                        </div>
+                        <div class="text-center">
+                            <label class="text-sm text-gray-400 mb-2 block font-medium">C (Bit 1)</label>
+                            <button id="btn-C" class="toggle-btn inactive w-16 h-16 rounded-xl text-2xl font-bold" onclick="toggleBit('C')">0</button>
+                        </div>
+                        <div class="text-center">
+                            <label class="text-sm text-gray-400 mb-2 block font-medium">D (Bit 0)</label>
+                            <button id="btn-D" class="toggle-btn inactive w-16 h-16 rounded-xl text-2xl font-bold" onclick="toggleBit('D')">0</button>
+                        </div>
+                    </div>
+
+                    <!-- Manual Input -->
+                    <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                        <h3 class="text-sm font-medium text-gray-300 mb-3">Nhập thủ công (0 hoặc 1):</h3>
+                        <div class="flex gap-2 items-center">
+                            <input id="input-A" type="number" min="0" max="1" value="0" class="w-14 h-10 bg-gray-700 text-center rounded border border-gray-600 text-white" onchange="manualInput()">
+                            <input id="input-B" type="number" min="0" max="1" value="0" class="w-14 h-10 bg-gray-700 text-center rounded border border-gray-600 text-white" onchange="manualInput()">
+                            <input id="input-C" type="number" min="0" max="1" value="0" class="w-14 h-10 bg-gray-700 text-center rounded border border-gray-600 text-white" onchange="manualInput()">
+                            <input id="input-D" type="number" min="0" max="1" value="0" class="w-14 h-10 bg-gray-700 text-center rounded border border-gray-600 text-white" onchange="manualInput()">
+                            <button onclick="manualInput()" class="px-4 h-10 bg-blue-600 hover:bg-blue-500 rounded text-sm font-medium">Tính</button>
+                        </div>
+                    </div>
+
+                    <!-- Equation Display -->
+                    <div class="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+                        <h3 class="text-sm text-gray-400 mb-2">Phương trình logic:</h3>
+                        <div class="text-lg font-mono">
+                            <span>P = </span>
+                            <span id="eq-A" class="text-yellow-400">0</span>
+                            <span class="text-blue-400"> ⊕ </span>
+                            <span id="eq-B" class="text-yellow-400">0</span>
+                            <span class="text-blue-400"> ⊕ </span>
+                            <span id="eq-C" class="text-yellow-400">0</span>
+                            <span class="text-blue-400"> ⊕ </span>
+                            <span id="eq-D" class="text-yellow-400">0</span>
+                            <span> = </span>
+                            <span id="eq-result" class="text-green-400 font-bold">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Output & Circuit Diagram -->
+                <div class="space-y-6">
+                    <!-- Output -->
+                    <div class="bg-gray-900 rounded-xl border border-gray-800 p-6">
+                        <h2 class="text-lg font-semibold mb-4 text-blue-400">📤 Ngõ ra (Output)</h2>
+                        <div class="flex items-center gap-6">
+                            <div class="text-center">
+                                <div id="output-P" class="w-24 h-24 rounded-2xl flex items-center justify-center text-4xl font-bold bg-green-900/30 border-2 border-green-500 text-green-400">0</div>
+                                <span class="text-sm text-gray-400 mt-2 block">P (Parity)</span>
+                            </div>
+                            <div>
+                                <div id="parity-status" class="text-xl font-semibold parity-even">✅ CHẴN (Even Parity)</div>
+                                <div id="ones-count" class="text-sm text-gray-400 mt-1">Số bit 1: 0 (chẵn)</div>
+                                <div class="text-xs text-gray-500 mt-2">
+                                    <p>P = 0 → Số bit 1 là <span class="text-green-400">chẵn</span></p>
+                                    <p>P = 1 → Số bit 1 là <span class="text-red-400">lẻ</span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Intermediate Values -->
+                    <div class="bg-gray-900 rounded-xl border border-gray-800 p-6">
+                        <h2 class="text-lg font-semibold mb-4 text-blue-400">🔗 Giá trị trung gian</h2>
+                        <div class="grid grid-cols-3 gap-4">
+                            <div class="bg-gray-800 rounded-lg p-3 text-center">
+                                <div class="text-xs text-gray-400 mb-1">XOR1: A ⊕ B</div>
+                                <div id="val-out1" class="text-2xl font-bold text-cyan-400">0</div>
+                                <div class="text-xs text-gray-500">Out1</div>
+                            </div>
+                            <div class="bg-gray-800 rounded-lg p-3 text-center">
+                                <div class="text-xs text-gray-400 mb-1">XOR2: C ⊕ D</div>
+                                <div id="val-out2" class="text-2xl font-bold text-cyan-400">0</div>
+                                <div class="text-xs text-gray-500">Out2</div>
+                            </div>
+                            <div class="bg-gray-800 rounded-lg p-3 text-center">
+                                <div class="text-xs text-gray-400 mb-1">XOR3: Out1 ⊕ Out2</div>
+                                <div id="val-P" class="text-2xl font-bold text-green-400">0</div>
+                                <div class="text-xs text-gray-500">P</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Circuit Diagram -->
+            <div class="bg-gray-900 rounded-xl border border-gray-800 p-6 mt-6">
+                <h2 class="text-lg font-semibold mb-4 text-blue-400">📐 Sơ đồ mạch logic</h2>
+                <div class="flex justify-center">
+                    <svg id="circuit-svg" viewBox="0 0 700 280" class="w-full max-w-3xl">
+                        <!-- Background grid -->
+                        <defs>
+                            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+                            </pattern>
+                        </defs>
+                        <rect width="700" height="280" fill="url(#grid)"/>
+
+                        <!-- Input labels -->
+                        <text x="30" y="55" class="node-label" fill="#fbbf24" id="lbl-A">A = 0</text>
+                        <text x="30" y="105" class="node-label" fill="#fbbf24" id="lbl-B">B = 0</text>
+                        <text x="30" y="175" class="node-label" fill="#fbbf24" id="lbl-C">C = 0</text>
+                        <text x="30" y="225" class="node-label" fill="#fbbf24" id="lbl-D">D = 0</text>
+
+                        <!-- Wires: Inputs to XOR1 -->
+                        <line id="wire-a" x1="80" y1="50" x2="180" y2="65" class="wire"/>
+                        <line id="wire-b" x1="80" y1="100" x2="180" y2="85" class="wire"/>
+
+                        <!-- Wires: Inputs to XOR2 -->
+                        <line id="wire-c" x1="80" y1="170" x2="180" y2="195" class="wire"/>
+                        <line id="wire-d" x1="80" y1="220" x2="180" y2="215" class="wire"/>
+
+                        <!-- XOR1 Gate -->
+                        <rect x="180" y="45" width="100" height="55" rx="8" class="gate-box"/>
+                        <text x="210" y="78" font-family="JetBrains Mono" font-size="14" fill="#3b82f6" font-weight="bold">XOR1</text>
+
+                        <!-- XOR2 Gate -->
+                        <rect x="180" y="175" width="100" height="55" rx="8" class="gate-box"/>
+                        <text x="210" y="208" font-family="JetBrains Mono" font-size="14" fill="#3b82f6" font-weight="bold">XOR2</text>
+
+                        <!-- Wires: XOR1 output -->
+                        <line id="wire-out1a" x1="280" y1="72" x2="380" y2="72" class="wire"/>
+                        <line id="wire-out1b" x1="380" y1="72" x2="380" y2="125" class="wire"/>
+                        <line id="wire-out1c" x1="380" y1="125" x2="420" y2="125" class="wire"/>
+
+                        <!-- Wires: XOR2 output -->
+                        <line id="wire-out2a" x1="280" y1="202" x2="380" y2="202" class="wire"/>
+                        <line id="wire-out2b" x1="380" y1="202" x2="380" y2="155" class="wire"/>
+                        <line id="wire-out2c" x1="380" y1="155" x2="420" y2="155" class="wire"/>
+
+                        <!-- Intermediate value labels -->
+                        <text x="310" y="65" font-family="JetBrains Mono" font-size="10" fill="#67e8f9" id="lbl-out1">Out1=0</text>
+                        <text x="310" y="198" font-family="JetBrains Mono" font-size="10" fill="#67e8f9" id="lbl-out2">Out2=0</text>
+
+                        <!-- XOR3 Gate -->
+                        <rect x="420" y="110" width="100" height="55" rx="8" class="gate-box"/>
+                        <text x="450" y="143" font-family="JetBrains Mono" font-size="14" fill="#3b82f6" font-weight="bold">XOR3</text>
+
+                        <!-- Wire: XOR3 output -->
+                        <line id="wire-P" x1="520" y1="137" x2="620" y2="137" class="wire"/>
+
+                        <!-- Output label -->
+                        <rect x="620" y="120" width="60" height="35" rx="6" fill="#064e3b" stroke="#22c55e" stroke-width="2"/>
+                        <text x="635" y="143" font-family="JetBrains Mono" font-size="14" fill="#22c55e" font-weight="bold" id="lbl-P">P = 0</text>
+
+                        <!-- Input dots -->
+                        <circle cx="80" cy="50" r="4" fill="#fbbf24"/>
+                        <circle cx="80" cy="100" r="4" fill="#fbbf24"/>
+                        <circle cx="80" cy="170" r="4" fill="#fbbf24"/>
+                        <circle cx="80" cy="220" r="4" fill="#fbbf24"/>
+
+                        <!-- Output dot -->
+                        <circle cx="620" cy="137" r="4" fill="#22c55e"/>
+
+                        <!-- IC 74180 Reference -->
+                        <rect x="140" y="240" width="400" height="30" rx="4" fill="none" stroke="#475569" stroke-width="1" stroke-dasharray="4"/>
+                        <text x="230" y="260" font-family="JetBrains Mono" font-size="11" fill="#64748b">Tham chiếu: IC 74180 (Parity Generator/Checker)</text>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Truth Table -->
+        <div id="tab-truthtable" class="tab-content hidden">
+            <div class="bg-gray-900 rounded-xl border border-gray-800 p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold text-blue-400">📊 Bảng sự thật — Mạch kiểm tra chẵn lẻ 4-bit (Even Parity)</h2>
+                    <span class="text-sm text-gray-400">16 tổ hợp | IC 74180</span>
+                </div>
+                <p class="text-gray-400 text-sm mb-4">P = A ⊕ B ⊕ C ⊕ D | P = 0: Chẵn (số bit 1 chẵn) | P = 1: Lẻ (số bit 1 lẻ)</p>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="px-4 py-3 text-center text-gray-400 font-medium">#</th>
+                                <th class="px-4 py-3 text-center text-yellow-400 font-medium">A</th>
+                                <th class="px-4 py-3 text-center text-yellow-400 font-medium">B</th>
+                                <th class="px-4 py-3 text-center text-yellow-400 font-medium">C</th>
+                                <th class="px-4 py-3 text-center text-yellow-400 font-medium">D</th>
+                                <th class="px-4 py-3 text-center text-cyan-400 font-medium">Out1 (A⊕B)</th>
+                                <th class="px-4 py-3 text-center text-cyan-400 font-medium">Out2 (C⊕D)</th>
+                                <th class="px-4 py-3 text-center text-green-400 font-medium">P (Out1⊕Out2)</th>
+                                <th class="px-4 py-3 text-center text-gray-400 font-medium">Số bit 1</th>
+                                <th class="px-4 py-3 text-center text-gray-400 font-medium">Tính chẵn lẻ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="truth-table-body">
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Statistics -->
+                <div class="grid grid-cols-2 gap-4 mt-6">
+                    <div class="bg-green-900/20 border border-green-800 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-green-400">8</div>
+                        <div class="text-sm text-gray-400">Tổ hợp CHẴN (P=0)</div>
+                    </div>
+                    <div class="bg-red-900/20 border border-red-800 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-red-400">8</div>
+                        <div class="text-sm text-gray-400">Tổ hợp LẺ (P=1)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: C++ Code -->
+        <div id="tab-code" class="tab-content hidden">
+            <div class="bg-gray-900 rounded-xl border border-gray-800 p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold text-blue-400">💻 Mã nguồn C++ — Mô phỏng mạch kiểm tra chẵn lẻ 4-bit</h2>
+                    <button onclick="copyCode()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded text-sm font-medium">📋 Copy Code</button>
+                </div>
+                <pre class="code-block bg-gray-950 rounded-lg p-4 overflow-auto max-h-[70vh] border border-gray-800"><code id="cpp-code"></code></pre>
+            </div>
+        </div>
+
+        <!-- Tab: Console Output -->
+        <div id="tab-console" class="tab-content hidden">
+            <div class="bg-gray-900 rounded-xl border border-gray-800 p-6">
+                <h2 class="text-lg font-semibold mb-4 text-blue-400">🖥️ Kết quả Console (Mô phỏng chạy chương trình C++)</h2>
+                <p class="text-gray-400 text-sm mb-4">Đây là kết quả khi chạy chương trình C++ — bảng sự thật được in ra màn hình console</p>
+                <div class="bg-black rounded-lg p-6 overflow-auto max-h-[70vh] border border-gray-700">
+                    <pre class="console-output text-green-400 text-sm leading-6" id="console-output"></pre>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 border-t border-gray-800 py-4 px-6 mt-8">
+        <div class="max-w-7xl mx-auto text-center text-gray-500 text-sm">
+            <p>Mô phỏng Mạch Kiểm Tra Chẵn Lẻ 4-bit | IC 74180 Parity Generator/Checker | C++ Logic Gate Library</p>
+        </div>
+    </footer>
+
+    <script>
+        // ============ State ============
+        let inputs = { A: 0, B: 0, C: 0, D: 0 };
+
+        // ============ C++ Code ============
+        const cppCode = `#include <iostream>
+#include <string>
+#include <iomanip>
+using namespace std;
+
+// ==================== THU VIEN CONG LOGIC ====================
+
+class LogicGate {
+public:
+    LogicGate(string n) { label = n; }
+    string getLabel() { return label; }
+    bool getOutput() {
+        output = performGateLogic();
+        return output;
+    }
+    virtual bool performGateLogic() {
+        cout << "ERROR! performGateLogic BASE" << endl;
+        return false;
+    }
+    virtual void setNextPin(bool source) {
+        cout << "ERROR! setNextPin BASE" << endl;
+    }
+private:
+    string label;
+    bool output;
+};
+
+class BinaryGate : public LogicGate {
+public:
+    BinaryGate(string n) : LogicGate(n) {
+        pinATaken = false;
+        pinBTaken = false;
+    }
+    bool getPinA() {
+        if (pinATaken == false) {
+            cout << "Enter Pin A input for gate " << getLabel() << ": ";
+            cin >> pinA;
+            pinATaken = true;
+        }
+        return pinA;
+    }
+    bool getPinB() {
+        if (pinBTaken == false) {
+            cout << "Enter Pin B input for gate " << getLabel() << ": ";
+            cin >> pinB;
+            pinBTaken = true;
+        }
+        return pinB;
+    }
+    virtual void setNextPin(bool source) {
+        if (pinATaken == false) {
+            pinA = source;
+            pinATaken = true;
+        } else if (pinBTaken == false) {
+            pinB = source;
+            pinBTaken = true;
+        }
+    }
+    void resetPins() {
+        pinATaken = false;
+        pinBTaken = false;
+    }
+private:
+    bool pinA, pinATaken, pinB, pinBTaken;
+};
+
+class UnaryGate : public LogicGate {
+public:
+    UnaryGate(string n) : LogicGate(n) { pinTaken = false; }
+    bool getPin() {
+        if (pinTaken == false) {
+            cout << "Enter Pin input for gate " << getLabel() << ": ";
+            cin >> pin;
+            pinTaken = true;
+        }
+        return pin;
+    }
+    virtual void setNextPin(bool source) {
+        if (pinTaken == false) {
+            pin = source;
+            pinTaken = true;
+        }
+    }
+private:
+    bool pin, pinTaken;
+};
+
+class AndGate : public BinaryGate {
+public:
+    AndGate(string n) : BinaryGate(n) {};
+    virtual bool performGateLogic() {
+        bool a = getPinA();
+        bool b = getPinB();
+        return (a == 1 && b == 1);
+    }
+};
+
+class OrGate : public BinaryGate {
+public:
+    OrGate(string n) : BinaryGate(n) {};
+    virtual bool performGateLogic() {
+        bool a = getPinA();
+        bool b = getPinB();
+        return (a == 1 || b == 1);
+    }
+};
+
+class NotGate : public UnaryGate {
+public:
+    NotGate(string n) : UnaryGate(n) {};
+    virtual bool performGateLogic() {
+        return !getPin();
+    }
+};
+
+// ========== CONG XOR (BO SUNG CHO MACH KIEM TRA CHAN LE) ==========
+
+class XorGate : public BinaryGate {
+public:
+    XorGate(string n) : BinaryGate(n) {};
+    virtual bool performGateLogic() {
+        bool a = getPinA();
+        bool b = getPinB();
+        return (a != b); // XOR: khac nhau thi ra 1
+    }
+};
+
+class Connector {
+public:
+    Connector(LogicGate *fgate, LogicGate *tgate) {
+        fromgate = fgate;
+        togate = tgate;
+        tgate->setNextPin(fromgate->getOutput());
+    }
+    LogicGate *getFrom() { return fromgate; }
+    LogicGate *getTo() { return togate; }
+private:
+    LogicGate *fromgate, *togate;
+};
+
+// ==================== CHUONG TRINH CHINH ====================
+
+int main() {
+    int choice;
+
+    cout << "=============================================" << endl;
+    cout << "  MO PHONG MACH KIEM TRA CHAN LE 4-BIT" << endl;
+    cout << "  (Even Parity Checker - Tham chieu IC 74180)" << endl;
+    cout << "=============================================" << endl;
+    cout << endl;
+    cout << "So do mach:" << endl;
+    cout << "  A ---\\\\             " << endl;
+    cout << "        [XOR1]--\\\\    " << endl;
+    cout << "  B ---/         \\\\   " << endl;
+    cout << "                  [XOR3]--- P" << endl;
+    cout << "  C ---\\\\         /   " << endl;
+    cout << "        [XOR2]--/    " << endl;
+    cout << "  D ---/             " << endl;
+    cout << endl;
+    cout << "Phuong trinh: P = A xor B xor C xor D" << endl;
+    cout << endl;
+    cout << "Chon che do:" << endl;
+    cout << "  1. In bang su that (16 to hop)" << endl;
+    cout << "  2. Nhap gia tri ngo vao" << endl;
+    cout << "Lua chon: ";
+    cin >> choice;
+    cout << endl;
+
+    if (choice == 1) {
+        // ========== IN BANG SU THAT ==========
+        cout << "========================================================" << endl;
+        cout << "     BANG SU THAT - MACH KIEM TRA CHAN LE 4-BIT" << endl;
+        cout << "              (Even Parity Checker)" << endl;
+        cout << "========================================================" << endl;
+        cout << "+----+---+---+---+---+------+------+---+--------+------+" << endl;
+        cout << "| #  | A | B | C | D | Out1 | Out2 | P | So_1   | C/L  |" << endl;
+        cout << "+----+---+---+---+---+------+------+---+--------+------+" << endl;
+
+        for (int i = 0; i < 16; i++) {
+            bool A = (i >> 3) & 1;
+            bool B = (i >> 2) & 1;
+            bool C = (i >> 1) & 1;
+            bool D = i & 1;
+
+            // Tao cac cong XOR
+            XorGate xor1("XOR1");
+            XorGate xor2("XOR2");
+            XorGate xor3("XOR3");
+
+            // Dat gia tri ngo vao
+            xor1.setNextPin(A);
+            xor1.setNextPin(B);
+            xor2.setNextPin(C);
+            xor2.setNextPin(D);
+
+            // Ket noi mach
+            Connector c1(&xor1, &xor3);
+            Connector c2(&xor2, &xor3);
+
+            bool Out1 = A ^ B;
+            bool Out2 = C ^ D;
+            bool P = xor3.getOutput();
+            int ones = A + B + C + D;
+
+            cout << "| " << setw(2) << (i + 1) << " | "
+                 << A << " | " << B << " | " << C << " | " << D << " |  "
+                 << Out1 << "   |  " << Out2 << "   | " << P << " | "
+                 << setw(6) << ones << " | "
+                 << (P == 0 ? "Chan " : "Le   ") << "|" << endl;
+        }
+
+        cout << "+----+---+---+---+---+------+------+---+--------+------+" << endl;
+        cout << endl;
+        cout << "Ghi chu: P=0 -> So bit 1 la CHAN | P=1 -> So bit 1 la LE" << endl;
+        cout << "Tham chieu: IC 74180 (8-bit Parity Generator/Checker)" << endl;
+
+    } else if (choice == 2) {
+        // ========== NHAP GIA TRI NGO VAO ==========
+        bool A, B, C, D;
+
+        cout << "Nhap gia tri cac ngo vao (0 hoac 1):" << endl;
+        cout << "  A = "; cin >> A;
+        cout << "  B = "; cin >> B;
+        cout << "  C = "; cin >> C;
+        cout << "  D = "; cin >> D;
+        cout << endl;
+
+        // Tao cac cong XOR
+        XorGate xor1("XOR1");
+        XorGate xor2("XOR2");
+        XorGate xor3("XOR3");
+
+        // Dat gia tri ngo vao
+        xor1.setNextPin(A);
+        xor1.setNextPin(B);
+        xor2.setNextPin(C);
+        xor2.setNextPin(D);
+
+        // Ket noi mach bang Connector
+        Connector c1(&xor1, &xor3);
+        Connector c2(&xor2, &xor3);
+
+        // Tinh ket qua
+        bool Out1 = xor1.getOutput();
+        bool Out2 = xor2.getOutput();
+        bool P = xor3.getOutput();
+        int ones = A + B + C + D;
+
+        cout << "============ KET QUA ============" << endl;
+        cout << "Ngo vao:  A=" << A << "  B=" << B
+             << "  C=" << C << "  D=" << D << endl;
+        cout << "XOR1: A xor B = " << A << " xor " << B
+             << " = " << Out1 << " (Out1)" << endl;
+        cout << "XOR2: C xor D = " << C << " xor " << D
+             << " = " << Out2 << " (Out2)" << endl;
+        cout << "XOR3: Out1 xor Out2 = " << Out1 << " xor "
+             << Out2 << " = " << P << " (P)" << endl;
+        cout << endl;
+        cout << "Phuong trinh: P = " << A << " xor " << B
+             << " xor " << C << " xor " << D << " = " << P << endl;
+        cout << "So bit 1: " << ones << endl;
+        cout << "Ket qua: " << (P == 0 ? "CHAN (Even)" : "LE (Odd)")
+             << endl;
+        cout << "=================================" << endl;
+    }
+
+    cout << endl;
+    cout << "Nhan phim bat ky de thoat...";
+    char stopme;
+    cin >> stopme;
+
+    return 0;
+}`;
+
+        // ============ Syntax Highlighting ============
+        function highlightCpp(code) {
+            let html = code
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            // Comments
+            html = html.replace(/(\/\/.*)/g, '<span class="comment">$1</span>');
+
+            // Strings
+            html = html.replace(/("(?:[^"\\]|\\.)*")/g, '<span class="string">$1</span>');
+
+            // Keywords
+            const keywords = ['#include', 'using', 'namespace', 'class', 'public', 'private', 'virtual', 'return', 'if', 'else', 'for', 'new', 'true', 'false', 'this'];
+            keywords.forEach(kw => {
+                const re = new RegExp('\\b' + kw.replace('#', '\\#') + '\\b', 'g');
+                html = html.replace(re, `<span class="keyword">${kw}</span>`);
+            });
+
+            // Types
+            const types = ['int', 'bool', 'void', 'string', 'char', 'cout', 'cin', 'endl', 'setw'];
+            types.forEach(t => {
+                const re = new RegExp('\\b' + t + '\\b', 'g');
+                html = html.replace(re, `<span class="type">${t}</span>`);
+            });
+
+            // Numbers
+            html = html.replace(/\b(\d+)\b/g, '<span class="number">$1</span>');
+
+            return html;
+        }
+
+        // ============ Generate Truth Table ============
+        function generateTruthTable() {
+            const tbody = document.getElementById('truth-table-body');
+            tbody.innerHTML = '';
+
+            for (let i = 0; i < 16; i++) {
+                const A = (i >> 3) & 1;
+                const B = (i >> 2) & 1;
+                const C = (i >> 1) & 1;
+                const D = i & 1;
+                const Out1 = A ^ B;
+                const Out2 = C ^ D;
+                const P = Out1 ^ Out2;
+                const ones = A + B + C + D;
+                const isEven = P === 0;
+
+                const row = document.createElement('tr');
+                row.className = `truth-row border-b border-gray-800 cursor-pointer`;
+                row.dataset.index = i;
+                row.onclick = () => {
+                    inputs = { A, B, C, D };
+                    updateAll();
+                    highlightRow(i);
+                };
+
+                row.innerHTML = `
+                    <td class="px-4 py-2 text-center text-gray-500">${i + 1}</td>
+                    <td class="px-4 py-2 text-center font-mono ${A ? 'text-yellow-400' : 'text-gray-500'}">${A}</td>
+                    <td class="px-4 py-2 text-center font-mono ${B ? 'text-yellow-400' : 'text-gray-500'}">${B}</td>
+                    <td class="px-4 py-2 text-center font-mono ${C ? 'text-yellow-400' : 'text-gray-500'}">${C}</td>
+                    <td class="px-4 py-2 text-center font-mono ${D ? 'text-yellow-400' : 'text-gray-500'}">${D}</td>
+                    <td class="px-4 py-2 text-center font-mono text-cyan-400">${Out1}</td>
+                    <td class="px-4 py-2 text-center font-mono text-cyan-400">${Out2}</td>
+                    <td class="px-4 py-2 text-center font-mono font-bold ${isEven ? 'text-green-400' : 'text-red-400'}">${P}</td>
+                    <td class="px-4 py-2 text-center text-gray-400">${ones}</td>
+                    <td class="px-4 py-2 text-center font-medium ${isEven ? 'parity-even' : 'parity-odd'}">${isEven ? '✅ Chẵn' : '❌ Lẻ'}</td>
+                `;
+                tbody.appendChild(row);
+            }
+        }
+
+        function highlightRow(idx) {
+            document.querySelectorAll('.truth-row').forEach(r => r.classList.remove('highlight'));
+            const row = document.querySelector(`.truth-row[data-index="${idx}"]`);
+            if (row) row.classList.add('highlight');
+        }
+
+        // ============ Generate Console Output ============
+        function generateConsoleOutput() {
+            let output = '';
+            output += '=============================================\n';
+            output += '  MO PHONG MACH KIEM TRA CHAN LE 4-BIT\n';
+            output += '  (Even Parity Checker - Tham chieu IC 74180)\n';
+            output += '=============================================\n\n';
+            output += 'So do mach:\n';
+            output += '  A ---\\              \n';
+            output += '        [XOR1]--\\     \n';
+            output += '  B ---/         \\    \n';
+            output += '                  [XOR3]--- P\n';
+            output += '  C ---\\         /    \n';
+            output += '        [XOR2]--/     \n';
+            output += '  D ---/              \n\n';
+            output += 'Phuong trinh: P = A xor B xor C xor D\n\n';
+            output += 'Chon che do:\n';
+            output += '  1. In bang su that (16 to hop)\n';
+            output += '  2. Nhap gia tri ngo vao\n';
+            output += 'Lua chon: 1\n\n';
+            output += '========================================================\n';
+            output += '     BANG SU THAT - MACH KIEM TRA CHAN LE 4-BIT\n';
+            output += '              (Even Parity Checker)\n';
+            output += '========================================================\n';
+            output += '+----+---+---+---+---+------+------+---+--------+------+\n';
+            output += '| #  | A | B | C | D | Out1 | Out2 | P | So_1   | C/L  |\n';
+            output += '+----+---+---+---+---+------+------+---+--------+------+\n';
+
+            for (let i = 0; i < 16; i++) {
+                const A = (i >> 3) & 1;
+                const B = (i >> 2) & 1;
+                const C = (i >> 1) & 1;
+                const D = i & 1;
+                const Out1 = A ^ B;
+                const Out2 = C ^ D;
+                const P = Out1 ^ Out2;
+                const ones = A + B + C + D;
+                const num = String(i + 1).padStart(2, ' ');
+                const cl = P === 0 ? 'Chan ' : 'Le   ';
+                output += `| ${num} | ${A} | ${B} | ${C} | ${D} |  ${Out1}   |  ${Out2}   | ${P} |      ${ones} | ${cl}|\n`;
+            }
+
+            output += '+----+---+---+---+---+------+------+---+--------+------+\n\n';
+            output += 'Ghi chu: P=0 -> So bit 1 la CHAN | P=1 -> So bit 1 la LE\n';
+            output += 'Tham chieu: IC 74180 (8-bit Parity Generator/Checker)\n';
+
+            document.getElementById('console-output').textContent = output;
+        }
+
+        // ============ Simulation Logic ============
+        function toggleBit(name) {
+            inputs[name] = inputs[name] === 0 ? 1 : 0;
+            updateAll();
+        }
+
+        function manualInput() {
+            inputs.A = parseInt(document.getElementById('input-A').value) ? 1 : 0;
+            inputs.B = parseInt(document.getElementById('input-B').value) ? 1 : 0;
+            inputs.C = parseInt(document.getElementById('input-C').value) ? 1 : 0;
+            inputs.D = parseInt(document.getElementById('input-D').value) ? 1 : 0;
+            updateAll();
+        }
+
+        function updateAll() {
+            const { A, B, C, D } = inputs;
+            const Out1 = A ^ B;
+            const Out2 = C ^ D;
+            const P = Out1 ^ Out2;
+            const ones = A + B + C + D;
+            const isEven = P === 0;
+
+            // Update buttons
+            ['A', 'B', 'C', 'D'].forEach(name => {
+                const btn = document.getElementById(`btn-${name}`);
+                btn.textContent = inputs[name];
+                btn.className = `toggle-btn ${inputs[name] ? 'active' : 'inactive'} w-16 h-16 rounded-xl text-2xl font-bold`;
+                document.getElementById(`input-${name}`).value = inputs[name];
+            });
+
+            // Update equation
+            document.getElementById('eq-A').textContent = A;
+            document.getElementById('eq-B').textContent = B;
+            document.getElementById('eq-C').textContent = C;
+            document.getElementById('eq-D').textContent = D;
+            document.getElementById('eq-result').textContent = P;
+            document.getElementById('eq-result').className = isEven ? 'text-green-400 font-bold' : 'text-red-400 font-bold';
+
+            // Update output
+            const outputP = document.getElementById('output-P');
+            outputP.textContent = P;
+            outputP.className = `w-24 h-24 rounded-2xl flex items-center justify-center text-4xl font-bold ${isEven ? 'bg-green-900/30 border-2 border-green-500 text-green-400' : 'bg-red-900/30 border-2 border-red-500 text-red-400'}`;
+
+            document.getElementById('parity-status').innerHTML = isEven
+                ? '✅ CHẴN (Even Parity)'
+                : '❌ LẺ (Odd Parity)';
+            document.getElementById('parity-status').className = `text-xl font-semibold ${isEven ? 'parity-even' : 'parity-odd'}`;
+
+            document.getElementById('ones-count').textContent = `Số bit 1: ${ones} (${isEven ? 'chẵn' : 'lẻ'})`;
+
+            // Update intermediate values
+            document.getElementById('val-out1').textContent = Out1;
+            document.getElementById('val-out2').textContent = Out2;
+            document.getElementById('val-P').textContent = P;
+            document.getElementById('val-P').className = `text-2xl font-bold ${isEven ? 'text-green-400' : 'text-red-400'}`;
+
+            // Update circuit diagram
+            document.getElementById('lbl-A').textContent = `A = ${A}`;
+            document.getElementById('lbl-B').textContent = `B = ${B}`;
+            document.getElementById('lbl-C').textContent = `C = ${C}`;
+            document.getElementById('lbl-D').textContent = `D = ${D}`;
+            document.getElementById('lbl-out1').textContent = `Out1=${Out1}`;
+            document.getElementById('lbl-out2').textContent = `Out2=${Out2}`;
+            document.getElementById('lbl-P').textContent = `P = ${P}`;
+
+            // Wire coloring
+            const setWire = (id, val) => {
+                document.getElementById(id).setAttribute('class', val ? 'wire active' : 'wire');
+            };
+            setWire('wire-a', A);
+            setWire('wire-b', B);
+            setWire('wire-c', C);
+            setWire('wire-d', D);
+            setWire('wire-out1a', Out1);
+            setWire('wire-out1b', Out1);
+            setWire('wire-out1c', Out1);
+            setWire('wire-out2a', Out2);
+            setWire('wire-out2b', Out2);
+            setWire('wire-out2c', Out2);
+            setWire('wire-P', P);
+
+            // Highlight matching truth table row
+            const idx = (A << 3) | (B << 2) | (C << 1) | D;
+            highlightRow(idx);
+        }
+
+        // ============ Tab Switching ============
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.classList.add('text-gray-400');
+            });
+            event.target.classList.add('active');
+            event.target.classList.remove('text-gray-400');
+        }
+
+        // ============ Copy Code ============
+        function copyCode() {
+            navigator.clipboard.writeText(cppCode).then(() => {
+                const btn = event.target;
+                btn.textContent = '✅ Đã copy!';
+                setTimeout(() => btn.textContent = '📋 Copy Code', 2000);
+            });
+        }
+
+        // ============ Initialize ============
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('cpp-code').innerHTML = highlightCpp(cppCode);
+            generateTruthTable();
+            generateConsoleOutput();
+            updateAll();
+        });
+    </script>
+</body>
+</html>
